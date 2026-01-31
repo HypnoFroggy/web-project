@@ -1,0 +1,172 @@
+{% extends 'web/base.html' %}
+{% load static %}
+
+{% block title %}Загрузка видео - VideoStream{% endblock %}
+{% block page_title %}Загрузите ваше видео{% endblock %}
+{% block page_subtitle %}Поддерживаемые форматы: MP4, AVI, MOV, MKV{% endblock %}
+
+{% block content %}
+<div class="upload-container">
+    <div class="upload-card">
+        <div class="upload-icon" id="uploadIcon">
+            <i class="fas fa-cloud-upload-alt"></i>
+        </div>
+        <div class="upload-modal" id="uploadModal" style="display: none;">
+            <div class="modal-content">
+                <div class="loading-animation">
+                    <img src='media/animations/uploading.gif' alt="Загрузка" class="loading-gif">
+                </div>
+                <h3 class="modal-title">Идет загрузка видео</h3>
+                <p class="modal-text">Пожалуйста, подождите...</p>
+            </div>
+        </div>
+        <div id="uploadTitle">
+            <h2 class="upload-title">Перетащите файл сюда</h2>
+            <p class="upload-subtitle">или нажмите для выбора файла</p>
+        </div>
+        <form method="post" enctype="multipart/form-data" class="upload-form" id="uploadForm">
+            {% csrf_token %}
+            {{ form.video }}
+
+            <button type="button" class="btn btn-primary btn-upload"
+                    onclick="document.getElementById('video-input').click()">
+                <i class="fas fa-folder-open"></i> Выбрать файл
+            </button>
+
+            <div class="selected-file" id="selectedFile">
+                <span>Файл не выбран</span>
+            </div>
+
+            <div class="upload-info">
+                <div class="info-item">
+                    <span>Максимальный размер: 100MB</span>
+                </div>
+                <div class="info-item">
+                    <span>Загрузка займет некоторое время</span>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-submit" id="submitBtn" disabled>
+                <i class="fas fa-upload"></i> Загрузить видео
+            </button>
+        </form>
+    </div>
+
+    <div class="stats-card">
+        <h3><i class="fas fa-chart-line"></i> Статистика</h3>
+        <div class="stats-grid">
+            <div class="stat-item">
+                <div class="stat-icon">
+                    <i class="fas fa-eye"></i>
+                </div>
+                <div class="stat-content">
+                    <span class="stat-value" id="watchedCount">{{ stats.watched }}</span>
+                    <span class="stat-label">Просмотры</span>
+                </div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-icon">
+                    <i class="fas fa-download"></i>
+                </div>
+                <div class="stat-content">
+                    <span class="stat-value" id="downloadedCount">{{ stats.downloaded }}</span>
+                    <span class="stat-label">Скачивания</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</div>
+
+<script>
+    function showUploadAnimation() {
+        document.getElementById('uploadModal').style.display = 'block';
+        document.getElementById('uploadForm').style.display = 'none';
+        document.getElementById('uploadTitle').style.display = 'none';
+        document.getElementById('uploadIcon').style.display = 'none';
+
+
+        const progressFill = document.querySelector('.progress-fill');
+        const progressText = document.querySelector('.progress-text');
+
+        document.getElementById('uploadForm').addEventListener('submit', function() {
+            clearInterval(progressInterval);
+            progressFill.style.width = '100%';
+            progressText.textContent = 'Завершение загрузки...';
+        });
+    }
+
+    document.getElementById('submitBtn').addEventListener('click', function(e) {
+        if (!this.disabled) {
+            showUploadAnimation();
+        }
+    });
+
+
+    function updateStats() {
+        fetch('{% url "get_stats_api" %}')
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('watchedCount').textContent = data.watched;
+                document.getElementById('downloadedCount').textContent = data.downloaded;
+            });
+    }
+
+    setInterval(updateStats, 10000);
+    document.getElementById('video-input').addEventListener('change', function(e) {
+        const fileInput = e.target;
+        const selectedFile = document.getElementById('selectedFile');
+        const submitBtn = document.getElementById('submitBtn');
+        
+        if (fileInput.files.length > 0) {
+            const file = fileInput.files[0];
+            const fileName = file.name.length > 30 ? file.name.substring(0, 30) + '...' : file.name;
+            const fileSize = (file.size / (1024 * 1024)).toFixed(2);
+            
+            selectedFile.innerHTML = `
+                <i class="fas fa-file-video"></i>
+                <div class="file-info">
+                    <span class="file-name">${fileName}</span>
+                    <span class="file-size">${fileSize} MB</span>
+                </div>
+            `;
+            selectedFile.classList.add('has-file');
+            submitBtn.disabled = false;
+            submitBtn.classList.add('active');
+        } else {
+            selectedFile.innerHTML = '<i class="fas fa-file-video"></i><span>Файл не выбран</span>';
+            selectedFile.classList.remove('has-file');
+            submitBtn.disabled = true;
+            submitBtn.classList.remove('active');
+        }
+    });
+
+    const uploadCard = document.querySelector('.upload-card');
+    uploadCard.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadCard.classList.add('dragover');
+    });
+    
+    uploadCard.addEventListener('dragleave', () => {
+        uploadCard.classList.remove('dragover');
+    });
+    
+    uploadCard.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadCard.classList.remove('dragover');
+        
+        const files = e.dataTransfer.files;
+        if (files.length > 0) {
+            const fileInput = document.getElementById('video-input');
+            const dataTransfer = new DataTransfer();
+            dataTransfer.items.add(files[0]);
+            fileInput.files = dataTransfer.files;
+            
+            // Trigger change event
+            const event = new Event('change', { bubbles: true });
+            fileInput.dispatchEvent(event);
+        }
+    });
+
+</script>
+{% endblock %}

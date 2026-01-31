@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}VideoStream{% endblock %}</title>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'web/css/style.css' %}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <aside class="sidebar">
+            <div class="logo">
+                <i class="fas fa-play-circle"></i>
+                <span>VideoStream</span>
+            </div>
+            <nav class="nav-menu">
+                <a href="{% url 'index' %}" class="nav-item {% if request.path == '/' %}active{% endif %}">
+                    <i class="fas fa-upload"></i>
+                    <span>Загрузить</span>
+                </a>
+            </nav>
+<!--            <div class="sidebar-footer">-->
+<!--                <div class="user-info">-->
+<!--                    <div class="user-avatar">-->
+<!--                        <i class="fas fa-user"></i>-->
+<!--                    </div>-->
+<!--                    <span class="username">Гость</span>-->
+<!--                </div>-->
+<!--            </div>-->
+        </aside>
+        <main class="main-content">
+            <header class="main-header">
+                <div class="header-title">
+                    <h1>{% block page_title %}VideoStream{% endblock %}</h1>
+                    <p class="page-subtitle">{% block page_subtitle %}Сервис для работы с видео{% endblock %}</p>
+                </div>
+                <div class="header-actions">
+                    <button class="theme-toggle" id="themeToggle">
+                        <i class="fas fa-moon"></i>
+                    </button>
+                </div>
+            </header>
+
+            <div class="content-wrapper">
+                {% block content %}{% endblock %}
+            </div>
+
+<!--            <footer class="main-footer">-->
+<!--                <p>© 2024 VideoStream. Все права защищены.</p>-->
+<!--                <div class="footer-links">-->
+<!--                    <a href="#"><i class="fab fa-github"></i> GitHub</a>-->
+<!--                    <a href="#"><i class="fas fa-question-circle"></i> Помощь</a>-->
+<!--                    <a href="#"><i class="fas fa-envelope"></i> Контакты</a>-->
+<!--                </div>-->
+<!--            </footer>-->
+        </main>
+    </div>
+
+    <script>
+        // Theme toggle
+        document.getElementById('themeToggle').addEventListener('click', function() {
+            document.body.classList.toggle('dark-theme');
+            const icon = this.querySelector('i');
+            if (document.body.classList.contains('dark-theme')) {
+                icon.className = 'fas fa-sun';
+                localStorage.setItem('theme', 'dark');
+            } else {
+                icon.className = 'fas fa-moon';
+                localStorage.setItem('theme', 'light');
+            }
+        });
+
+        // Load saved theme
+        if (localStorage.getItem('theme') === 'dark') {
+            document.body.classList.add('dark-theme');
+            document.getElementById('themeToggle').querySelector('i').className = 'fas fa-sun';
+        }
+    </script>
+</body>
+</html>

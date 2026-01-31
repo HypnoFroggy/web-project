@@ -1,0 +1,252 @@
+
+{% extends 'web/base.html' %}
+{% load static %}
+
+{% block title %}Просмотр видео - VideoStream{% endblock %}
+{% block page_title %}Просмотр видео{% endblock %}
+
+{% block content %}
+<div class="video-page">
+    {% if video_url %}
+    <div class="video-container">
+        <!-- Видео плеер -->
+        <div class="video-player-wrapper">
+            <div class="video-header">
+                <h2><i class="fas fa-film"></i> {{ original_filename }}</h2>
+                <div class="video-meta">
+                    <span class="meta-item"><i class="fas fa-hdd"></i> {{ file_size }}</span>
+                    <span class="meta-item"><i class="fas fa-calendar"></i> {{ uploaded_at }}</span>
+                    <span class="meta-item"><i class="fas fa-video"></i> MP4</span>
+                    <span class="meta-item"><i class="fas fa-eye"></i> <span id="currentWatched">{{ stats.watched }}</span> просмотров</span>
+                    <span class="meta-item"><i class="fas fa-download"></i> <span id="currentDownloaded">{{ stats.downloaded }}</span> скачиваний</span>
+                </div>
+            </div>
+
+            <div class="video-player-glass">
+                <video
+                    controls
+                    id="mainVideoPlayer"
+                    preload="metadata"
+                    class="video-element"
+                >
+                    <source src="{{ video_url }}" type="video/mp4">
+                    <source src="{{ video_url }}" type="video/mp4; codecs=&quot;avc1.42E01E, mp4a.40.2&quot;">
+                    Ваш браузер не поддерживает HTML5 видео.
+                </video>
+
+                <div class="video-overlay" id="videoOverlay">
+                    <button class="overlay-play-btn" id="overlayPlayBtn">
+                        <i class="fas fa-play"></i>
+                    </button>
+                    <h3>Нажмите для воспроизведения</h3>
+                </div>
+            </div>
+
+            <!-- Прогресс и время -->
+            <div class="video-controls-minimal">
+                <div class="progress-container">
+                    <div class="progress-bar" id="progressBar">
+                        <div class="progress-fill" id="progressFill"></div>
+                        <div class="progress-thumb" id="progressThumb"></div>
+                    </div>
+                    <div class="time-display">
+                        <span id="currentTime">0:00</span> / <span id="duration">0:00</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="download-panel">
+            <div class="download-header">
+                <p class="download-count">Скачано: <span id="downloadCount">{{ stats.downloaded }}</span> раз</p>
+            </div>
+
+            <div class="download-info">
+                <div class="info-row">
+                    <i class="fas fa-file-alt"></i>
+                    <div class="info-content">
+                        <span class="info-label">Файл:</span>
+                        <span class="info-value">{{ original_filename }}</span>
+                    </div>
+                </div>
+
+            <a href="{% url 'download_video' %}" class="download-btn" download id="downloadButton">
+                <i class="fas fa-download"></i>
+                <span>Скачать видео</span>
+            </a>
+
+            <div class="download-actions">
+                <a href="{% url 'index' %}" class="action-link">
+                    <i class="fas fa-upload"></i> Загрузить новое видео
+                </a>
+            </div>
+        </div>
+    </div>
+
+    {% else %}
+    <div class="no-video-message">
+        <div class="no-video-icon">
+            <i class="fas fa-video-slash"></i>
+        </div>
+        <h2>Видео не найдено</h2>
+        <p>Пожалуйста, загрузите видеофайл для просмотра</p>
+        <a href="{% url 'index' %}" class="btn btn-primary">
+            <i class="fas fa-upload"></i> Перейти к загрузке
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const video = document.getElementById('mainVideoPlayer');
+        const overlay = document.getElementById('videoOverlay');
+        const overlayPlayBtn = document.getElementById('overlayPlayBtn');
+        const progressFill = document.getElementById('progressFill');
+        const progressThumb = document.getElementById('progressThumb');
+        const currentTimeEl = document.getElementById('currentTime');
+        const durationEl = document.getElementById('duration');
+        const progressBar = document.getElementById('progressBar');
+        let watchedIncremented = false;
+
+        function incrementWatched() {
+            fetch('{% url "increment_watched" %}', {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': getCookie('csrftoken'),
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({})
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    document.getElementById('currentWatched').textContent = data.stats.watched;
+                    document.getElementById('watchCount').textContent = data.stats.watched;
+                }
+            })
+        }
+
+        video.addEventListener('play', function() {
+            console.log('Video started playing');
+            if (!watchedIncremented) {
+                console.log('Incrementing watched counter');
+                incrementWatched();
+            }
+        });
+
+        document.getElementById('downloadButton').addEventListener('click', function() {
+            console.log('Download button clicked');
+            // Обновляем счетчик скачиваний после загрузки
+            setTimeout(() => {
+                updateStats();
+                showNotification('Скачивание засчитано!', 'download');
+            }, 1000);
+        });
+
+        // ============ ОБНОВЛЕНИЕ СТАТИСТИКИ ============
+        function updateStats() {
+            fetch('{% url "get_stats_api" %}')
+                .then(response => response.json())
+                .then(data => {
+                    console.log('Stats updated:', data);
+                    document.getElementById('currentWatched').textContent = data.watched;
+                    document.getElementById('currentDownloaded').textContent = data.downloaded;
+                    document.getElementById('watchCount').textContent = data.watched;
+                    document.getElementById('downloadCount').textContent = data.downloaded;
+                })
+                .catch(error => console.error('Error updating stats:', error));
+        }
+
+        // ============ ФУНКЦИЯ ПОЛУЧЕНИЯ CSRF ТОКЕНА ============
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+
+
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+        }
+
+        video.addEventListener('timeupdate', function() {
+            if (!isNaN(video.duration)) {
+                const progress = (video.currentTime / video.duration) * 100;
+                progressFill.style.width = progress + '%';
+                progressThumb.style.left = `calc(${progress}% - 8px)`;
+
+                currentTimeEl.textContent = formatTime(video.currentTime);
+            }
+        });
+
+        video.addEventListener('loadedmetadata', function() {
+            console.log('Video metadata loaded');
+            if (!isNaN(video.duration)) {
+                durationEl.textContent = formatTime(video.duration);
+            }
+        });
+
+        progressBar.addEventListener('click', function(e) {
+            const rect = progressBar.getBoundingClientRect();
+            const pos = (e.clientX - rect.left) / rect.width;
+            video.currentTime = pos * video.duration;
+        });
+
+        overlayPlayBtn.addEventListener('click', function() {
+            video.play();
+            overlay.classList.add('hidden');
+        });
+
+        video.addEventListener('play', function() {
+            overlay.classList.add('hidden');
+        });
+
+        video.addEventListener('pause', function() {
+            if (!video.ended) {
+                overlay.classList.remove('hidden');
+            }
+        });
+
+        video.addEventListener('ended', function() {
+            console.log('Video ended');
+            overlay.classList.remove('hidden');
+            overlayPlayBtn.innerHTML = '<i class="fas fa-redo"></i>';
+            overlay.querySelector('h3').textContent = 'Воспроизвести снова';
+        });
+
+        video.addEventListener('error', function(e) {
+            console.error('Video error:', video.error);
+            overlay.classList.remove('hidden');
+            overlayPlayBtn.style.display = 'none';
+            overlay.innerHTML = '<h3 style="color: #ff4757;">Ошибка загрузки видео</h3>';
+        });
+
+        setInterval(updateStats, 10000);
+        setInterval(increment, 1000);
+        updateStats();
+
+        console.log('Video page loaded successfully');
+        console.log('Video URL:', '{{ video_url|safe }}');
+        console.log('Current stats:', {
+            watched: {{ stats.watched }},
+            downloaded: {{ stats.downloaded }}
+        });
+
+        if (video.canPlayType) {
+            console.log('Browser supports MP4:', video.canPlayType('video/mp4'));
+        }
+    });
+</script>
+{% endblock %}
